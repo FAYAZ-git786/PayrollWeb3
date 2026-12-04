@@ -81,10 +81,24 @@ static string ConvertPostgresUrl(string url)
     if (!cleaned.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) &&
         !cleaned.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
     {
-        if (!cleaned.Contains('='))
-            throw new InvalidOperationException(
-                "DATABASE_URL is not a valid PostgreSQL URL (expected postgres://... or postgresql://...) or key=value connection string. Check the DATABASE_URL environment variable in Render.");
-        return cleaned; // already a normal connection string
+        // Handle a schemeless URL like user:pass@host:5432/db
+        if (!cleaned.Contains('=') && !cleaned.Contains("://") && cleaned.Contains('@') && cleaned.Contains('/'))
+        {
+            cleaned = "postgresql://" + cleaned;
+        }
+        else
+        {
+            if (!cleaned.Contains('='))
+            {
+                var schemeIdx = cleaned.IndexOf("://", StringComparison.Ordinal);
+                var shape = schemeIdx > 0
+                    ? $"scheme='{cleaned[..Math.Min(schemeIdx, 20)]}'"
+                    : $"no '://', len={cleaned.Length}, hasAt={cleaned.Contains('@')}, hasSlash={cleaned.Contains('/')}, startsWithDpg={cleaned.StartsWith("dpg-", StringComparison.OrdinalIgnoreCase)}";
+                throw new InvalidOperationException(
+                    $"DATABASE_URL is not a valid PostgreSQL URL ({shape}). On Render, deploy using 'New > Blueprint' (render.yaml) or set DATABASE_URL to the Postgres 'Internal Database URL' (postgresql://user:pass@host/db).");
+            }
+            return cleaned; // already a normal key=value connection string
+        }
     }
 
     var uri = new Uri(cleaned);
