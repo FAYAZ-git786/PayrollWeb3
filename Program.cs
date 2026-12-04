@@ -72,10 +72,22 @@ app.Run();
 
 static string ConvertPostgresUrl(string url)
 {
-    if (!url.StartsWith("postgres://") && !url.StartsWith("postgresql://"))
-        return url; // already a normal connection string
+    var cleaned = url.Trim().Trim('\'', '"').Trim();
+    if (cleaned.StartsWith("psql ", StringComparison.OrdinalIgnoreCase))
+        cleaned = cleaned[5..].Trim().Trim('\'', '"').Trim();
+    if (cleaned.StartsWith("jdbc:", StringComparison.OrdinalIgnoreCase))
+        cleaned = cleaned[5..];
 
-    var uri = new Uri(url);
+    if (!cleaned.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) &&
+        !cleaned.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
+    {
+        if (!cleaned.Contains('='))
+            throw new InvalidOperationException(
+                "DATABASE_URL is not a valid PostgreSQL URL (expected postgres://... or postgresql://...) or key=value connection string. Check the DATABASE_URL environment variable in Render.");
+        return cleaned; // already a normal connection string
+    }
+
+    var uri = new Uri(cleaned);
     var userInfo = uri.UserInfo.Split(':', 2);
     var b = new Npgsql.NpgsqlConnectionStringBuilder
     {
@@ -86,5 +98,20 @@ static string ConvertPostgresUrl(string url)
         Database = uri.AbsolutePath.TrimStart('/'),
         SslMode = Npgsql.SslMode.Prefer
     };
+
+    if (!string.IsNullOrEmpty(uri.Query))
+    {
+        foreach (var pair in uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var kv = pair.Split('=', 2);
+            if (kv.Length == 2 &&
+                kv[0].Equals("sslmode", StringComparison.OrdinalIgnoreCase) &&
+                Enum.TryParse<Npgsql.SslMode>(kv[1].Replace("-", ""), true, out var sslMode))
+            {
+                b.SslMode = sslMode;
+            }
+        }
+    }
+
     return b.ConnectionString;
 }
