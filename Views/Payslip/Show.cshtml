@@ -1,0 +1,78 @@
+@model Employee
+@{
+  ViewData["Title"] = "Payslip";
+  var gross = Model.CalculateGrossSalary();
+  var tax = Model.CalculateTax(gross);
+  var loan = Model.CalculateLoanDeduction(gross - tax);
+  var history = ViewBag.History as List<PayrollRecord> ?? new List<PayrollRecord>();
+  var staff = User.IsInRole("Admin") || User.IsInRole("HR");
+}
+<div class="payslip">
+  <div class="card">
+    <div class="payslip-head p-4 d-flex justify-content-between align-items-center">
+      <div><div class="h4 fw-bold mb-0"><i class="bi bi-wallet2 me-2"></i>PayrollPro</div><div class="small opacity-75">Salary Payslip</div></div>
+      <div class="text-end"><div class="small opacity-75">Pay period</div><div class="fw-semibold">@PkTime.Now.ToString("MMMM yyyy")</div></div>
+    </div>
+    <div class="card-body p-4">
+      <div class="row mb-3">
+        <div class="col-6"><div class="text-muted small">Employee</div><div class="fw-semibold">@Model.Name</div></div>
+        <div class="col-6"><div class="text-muted small">Employee ID</div><div class="fw-semibold">@Model.Id</div></div>
+      </div>
+      <div class="row mb-4">
+        <div class="col-6"><div class="text-muted small">Department</div><div class="fw-semibold">@Model.Department</div></div>
+        <div class="col-6"><div class="text-muted small">Type</div><div class="fw-semibold">@Model.Type</div></div>
+      </div>
+
+      <table class="table mb-0">
+        <thead><tr><th>Earnings</th><th class="text-end">Amount (Rs.)</th></tr></thead>
+        <tbody>
+        @if (Model is FullTimeEmployee ft)
+        {
+          <tr><td>Basic salary</td><td class="text-end">@ft.BasicSalary.ToString("N2")</td></tr>
+          <tr><td>Allowance (@ft.AllowancePercent.ToString("0.##")%)</td><td class="text-end">@ft.Allowance.ToString("N2")</td></tr>
+          <tr><td>Bonus</td><td class="text-end">@ft.Bonus.ToString("N2")</td></tr>
+        }
+        else if (Model is PartTimeEmployee pt)
+        {
+          <tr><td>Regular pay (@((pt.HoursWorked - pt.OvertimeHours).ToString("0.##")) hrs)</td><td class="text-end">@pt.RegularPay.ToString("N2")</td></tr>
+          <tr><td>Overtime pay (@pt.OvertimeHours.ToString("0.##") hrs at 1.5x)</td><td class="text-end">@pt.OvertimePay.ToString("N2")</td></tr>
+        }
+        else if (Model is ContractEmployee ct)
+        {
+          <tr><td>Contract payment</td><td class="text-end">@ct.ContractPayment.ToString("N2")</td></tr>
+          <tr><td>Performance bonus</td><td class="text-end">@ct.PerformanceBonus.ToString("N2")</td></tr>
+        }
+        <tr class="fw-semibold"><td>Gross salary</td><td class="text-end">@gross.ToString("N2")</td></tr>
+        <tr class="text-danger"><td>Tax deduction</td><td class="text-end">- @tax.ToString("N2")</td></tr>
+        @if (loan > 0)
+        {
+          <tr class="text-danger"><td>Loan / advance recovery</td><td class="text-end">- @loan.ToString("N2")</td></tr>
+        }
+        </tbody>
+        <tfoot><tr class="table-success fs-5 fw-bold"><td>NET SALARY</td><td class="text-end">Rs. @Model.CalculateNetSalary().ToString("N2")</td></tr></tfoot>
+      </table>
+      <div class="small text-muted mt-2">Estimate based on the current salary setup. Absence deductions are applied when payroll is run.</div>
+    </div>
+    <div class="card-footer bg-transparent border-0 p-4 pt-0 d-print-none">
+      <button class="btn btn-primary" onclick="window.print()"><i class="bi bi-file-earmark-pdf me-1"></i>Print / Save as PDF</button>
+      @if (staff) { <a class="btn btn-outline-secondary" asp-controller="Employees" asp-action="Index">Back</a> }
+    </div>
+  </div>
+
+  @if (history.Any())
+  {
+    <div class="card mt-3 d-print-none"><div class="card-body">
+      <h6 class="fw-bold mb-3">Payroll history</h6>
+      <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+        <thead><tr><th>Month</th><th class="text-end">Gross</th><th class="text-end">Deductions</th><th class="text-end">Net paid</th></tr></thead>
+        <tbody>
+        @foreach (var h in history)
+        {
+          <tr><td>@h.Run?.Period</td><td class="text-end">@h.Gross.ToString("N2")</td>
+              <td class="text-end">@((h.AbsenceDeduction + h.Tax + h.LoanDeduction).ToString("N2"))</td>
+              <td class="text-end fw-semibold">@h.Net.ToString("N2")</td></tr>
+        }
+        </tbody></table></div>
+    </div></div>
+  }
+</div>

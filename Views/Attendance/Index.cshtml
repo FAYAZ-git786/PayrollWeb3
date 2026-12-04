@@ -1,0 +1,65 @@
+@model AttendanceVM
+@{ ViewData["Title"] = "Attendance"; }
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div><h3 class="page-title">Attendance</h3><div class="text-muted">Mark who was present, absent or on leave</div></div>
+  <a class="btn btn-outline-primary" asp-action="Summary"><i class="bi bi-table me-1"></i>Monthly summary</a>
+</div>
+
+<div class="card mb-3"><div class="card-body">
+  <form method="get" class="row g-2 align-items-end">
+    <div class="col-md-4"><label class="form-label">Date</label>
+      <input type="date" name="date" value="@Model.Date.ToString("yyyy-MM-dd")" class="form-control" onchange="this.form.submit()" /></div>
+    <div class="col-md-8 d-flex flex-wrap gap-2 justify-content-md-end">
+      <button type="button" class="btn btn-sm btn-outline-success" data-all="Present">All present</button>
+      <button type="button" class="btn btn-sm btn-outline-danger" data-all="Absent">All absent</button>
+      <button type="button" class="btn btn-sm btn-outline-warning" data-all="Leave">All on leave</button>
+    </div>
+  </form>
+</div></div>
+
+<form asp-action="Save" method="post">
+  <input type="hidden" name="date" value="@Model.Date.ToString("yyyy-MM-dd")" />
+  <div class="card"><div class="card-body p-0">
+    @if (!Model.Employees.Any())
+    {
+      <div class="p-5 text-center text-muted">No employees yet.</div>
+    }
+    else
+    {
+      <div class="table-responsive"><table class="table align-middle mb-0">
+        <thead><tr><th>ID</th><th>Name</th><th>Department</th><th class="text-end">Status for @Model.Date.ToString("dd MMM yyyy")</th></tr></thead>
+        <tbody>
+        @foreach (var e in Model.Employees)
+        {
+          var cur = Model.Existing.TryGetValue(e.Id, out var st) ? st : AttendanceStatus.Present;
+          <tr>
+            <td>@e.Id</td><td class="fw-semibold">@e.Name</td><td>@e.Department</td>
+            <td class="text-end text-nowrap">
+              <input type="radio" class="btn-check" name="status[@e.Id]" id="p@(e.Id)" value="Present" checked="@(cur == AttendanceStatus.Present)">
+              <label class="btn btn-sm btn-outline-success" for="p@(e.Id)">Present</label>
+              <input type="radio" class="btn-check" name="status[@e.Id]" id="a@(e.Id)" value="Absent" checked="@(cur == AttendanceStatus.Absent)">
+              <label class="btn btn-sm btn-outline-danger" for="a@(e.Id)">Absent</label>
+              <input type="radio" class="btn-check" name="status[@e.Id]" id="l@(e.Id)" value="Leave" checked="@(cur == AttendanceStatus.Leave)">
+              <label class="btn btn-sm btn-outline-warning" for="l@(e.Id)">Leave</label>
+            </td>
+          </tr>
+        }
+        </tbody></table></div>
+    }
+  </div>
+  @if (Model.Employees.Any())
+  {
+    <div class="card-footer bg-transparent border-0 p-3"><button class="btn btn-primary px-4"><i class="bi bi-check2 me-1"></i>Save attendance</button></div>
+  }
+  </div>
+</form>
+
+@section Scripts {
+<script>
+  document.querySelectorAll('[data-all]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('input.btn-check[value="' + b.dataset.all + '"]').forEach(function (r) { r.checked = true; });
+    });
+  });
+</script>
+}

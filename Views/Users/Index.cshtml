@@ -1,0 +1,31 @@
+@model List<AppUser>
+@{
+  ViewData["Title"] = "Users";
+  var emps = (Dictionary<int, string>)ViewBag.Employees;
+}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div><h3 class="page-title">Users &amp; roles</h3><div class="text-muted">Admin: everything &middot; HR: employees, attendance, payroll &middot; Employee: own payslip only</div></div>
+  <a class="btn btn-primary" asp-action="Create"><i class="bi bi-person-plus me-1"></i>Add user</a>
+</div>
+<div class="card"><div class="card-body p-0">
+  <div class="table-responsive"><table class="table align-middle mb-0">
+    <thead><tr><th>Username</th><th>Role</th><th>Linked employee</th><th>Created</th><th class="text-end">Actions</th></tr></thead>
+    <tbody>
+    @foreach (var u in Model)
+    {
+      <tr><td class="fw-semibold">@u.Username</td>
+        <td><span class="badge @(u.Role == "Admin" ? "bg-danger" : u.Role == "HR" ? "bg-primary" : "bg-secondary")">@u.Role</span></td>
+        <td>@(u.EmployeeId != null && emps.TryGetValue(u.EmployeeId.Value, out var n) ? $"{u.EmployeeId} - {n}" : "-")</td>
+        <td>@u.CreatedAt.AddHours(5).ToString("dd MMM yyyy")</td>
+        <td class="text-end">
+          @if (!string.Equals(u.Username, User.Identity?.Name, StringComparison.OrdinalIgnoreCase))
+          {
+            <form asp-action="Delete" asp-route-id="@u.Id" method="post" class="d-inline" onsubmit="return confirm('Delete this user?');">
+              <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+            </form>
+          }
+          else { <span class="text-muted small">you</span> }
+        </td></tr>
+    }
+    </tbody></table></div>
+</div></div>

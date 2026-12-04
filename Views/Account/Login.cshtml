@@ -1,0 +1,29 @@
+@{ ViewData["Title"] = "Sign in"; }
+<div class="login-wrap">
+  <div class="card login-card">
+    <div class="card-body p-4 p-md-5">
+      <div class="text-center mb-4">
+        <div class="stat-card d-inline-block"><div class="icon bg-soft-primary mx-auto"><i class="bi bi-wallet2"></i></div></div>
+        <h4 class="fw-bold mt-3 mb-0">PayrollPro</h4>
+        <div class="text-muted">Sign in to continue</div>
+      </div>
+      @if (ViewBag.Error is string err) { <div class="alert alert-danger py-2">@err</div> }
+      <form asp-action="Login" method="post">
+        <input type="hidden" name="returnUrl" value="@ViewBag.ReturnUrl" />
+        <div class="mb-3"><label class="form-label">Username</label>
+          <div class="input-group"><span class="input-group-text"><i class="bi bi-person"></i></span><input name="username" id="u" class="form-control" autofocus required /></div></div>
+        <div class="mb-4"><label class="form-label">Password</label>
+          <div class="input-group"><span class="input-group-text"><i class="bi bi-lock"></i></span><input name="password" id="p" type="password" class="form-control" required />
+            <button type="button" class="btn btn-outline-secondary" id="showPw"><i class="bi bi-eye"></i></button></div></div>
+        <button class="btn btn-primary w-100 py-2">Sign in</button>
+      </form>
+    </div>
+  </div>
+</div>
+@section Scripts {
+<script>
+  document.getElementById('showPw').addEventListener('click', function () {
+    var p = document.getElementById('p'); p.type = p.type === 'password' ? 'text' : 'password';
+  });
+</script>
+}

@@ -1,0 +1,21 @@
+databases:
+  - name: payroll-db
+    plan: free
+    databaseName: payroll
+    user: payroll
+
+services:
+  - type: web
+    name: payroll-web
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: payroll-db
+          property: connectionString
+      - key: ADMIN_USERNAME
+        value: admin
+      - key: ADMIN_PASSWORD
+        sync: false

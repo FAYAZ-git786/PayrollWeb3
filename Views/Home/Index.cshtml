@@ -1,0 +1,104 @@
+@model DashboardVM
+@{
+  ViewData["Title"] = "Dashboard";
+  var typeCounts = new[] { Model.FullTime, Model.PartTime, Model.Contract };
+}
+@functions { static string Badge(Employee e) => e switch { FullTimeEmployee => "bg-primary", PartTimeEmployee => "bg-info text-dark", _ => "bg-warning text-dark" }; }
+
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+  <div><h3 class="page-title">Dashboard</h3><div class="text-muted">Payroll overview &middot; @PkTime.Now.ToString("dddd, dd MMMM yyyy")</div></div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-primary" asp-controller="Attendance" asp-action="Index"><i class="bi bi-calendar-check me-1"></i>Attendance</a>
+    <a class="btn btn-success" asp-controller="Payroll" asp-action="Run"><i class="bi bi-play-circle me-1"></i>Run Payroll</a>
+    <a class="btn btn-primary" asp-controller="Employees" asp-action="Create"><i class="bi bi-person-plus me-1"></i>Add Employee</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-lg-3"><div class="card stat-card hover-lift"><div class="card-body d-flex align-items-center gap-3">
+    <div class="icon bg-soft-primary"><i class="bi bi-people"></i></div>
+    <div><div class="text-muted small">Total Employees</div><div class="value" data-count="@Model.Total">@Model.Total</div></div></div></div></div>
+  <div class="col-sm-6 col-lg-3"><div class="card stat-card hover-lift"><div class="card-body d-flex align-items-center gap-3">
+    <div class="icon bg-soft-info"><i class="bi bi-cash-stack"></i></div>
+    <div><div class="text-muted small">Total Gross</div><div class="value" data-prefix="Rs. " data-count="@Model.Gross.ToString("0.##", CultureInfo.InvariantCulture)">Rs. @Model.Gross.ToString("N0")</div></div></div></div></div>
+  <div class="col-sm-6 col-lg-3"><div class="card stat-card hover-lift"><div class="card-body d-flex align-items-center gap-3">
+    <div class="icon bg-soft-warning"><i class="bi bi-receipt"></i></div>
+    <div><div class="text-muted small">Total Tax</div><div class="value" data-prefix="Rs. " data-count="@Model.Tax.ToString("0.##", CultureInfo.InvariantCulture)">Rs. @Model.Tax.ToString("N0")</div></div></div></div></div>
+  <div class="col-sm-6 col-lg-3"><div class="card stat-card hover-lift"><div class="card-body d-flex align-items-center gap-3">
+    <div class="icon bg-soft-success"><i class="bi bi-wallet2"></i></div>
+    <div><div class="text-muted small">Total Net Pay</div><div class="value" data-prefix="Rs. " data-count="@Model.Net.ToString("0.##", CultureInfo.InvariantCulture)">Rs. @Model.Net.ToString("N0")</div></div></div></div></div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-4"><div class="card h-100"><div class="card-body">
+    <h6 class="fw-bold mb-3">Employees by type</h6>
+    <div class="chart-box"><canvas id="typeChart"></canvas></div>
+  </div></div></div>
+  <div class="col-lg-8"><div class="card h-100"><div class="card-body">
+    <h6 class="fw-bold mb-3">Net pay by department</h6>
+    <div class="chart-box"><canvas id="deptChart"></canvas></div>
+  </div></div></div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-7"><div class="card h-100"><div class="card-body">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h6 class="fw-bold mb-0">Payroll trend (net pay, last runs)</h6>
+      <a asp-controller="Payroll" asp-action="Index" class="small">History</a>
+    </div>
+    @if (Model.Trend.Any()) { <div class="chart-box"><canvas id="trendChart"></canvas></div> }
+    else { <div class="text-muted py-5 text-center"><i class="bi bi-graph-up fs-1"></i><div class="mt-2">No payroll runs yet. Click <b>Run Payroll</b> to create the first one.</div></div> }
+  </div></div></div>
+  <div class="col-lg-5"><div class="card h-100"><div class="card-body">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h6 class="fw-bold mb-0">Recently added</h6>
+      <a asp-controller="Employees" asp-action="Index" class="small">View all</a>
+    </div>
+    @if (!Model.Recent.Any()) { <div class="text-muted">No employees yet.</div> }
+    else
+    {
+      <div class="table-responsive"><table class="table align-middle mb-0">
+        <thead><tr><th>Name</th><th>Type</th><th class="text-end">Net</th></tr></thead>
+        <tbody>
+        @foreach (var e in Model.Recent)
+        {
+          <tr><td>@e.Name<div class="small text-muted">@e.Department</div></td><td><span class="badge @Badge(e)">@e.Type</span></td><td class="text-end">@e.CalculateNetSalary().ToString("N0")</td></tr>
+        }
+        </tbody></table></div>
+    }
+  </div></div></div>
+</div>
+
+@section Scripts {
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+  var dark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
+  Chart.defaults.color = dark ? '#cbd5e1' : '#475569';
+  Chart.defaults.borderColor = dark ? '#334155' : '#e2e8f0';
+  Chart.defaults.font.family = "'Inter', system-ui, sans-serif";
+
+  new Chart(document.getElementById('typeChart'), {
+    type: 'doughnut',
+    data: { labels: ['Full-Time', 'Part-Time', 'Contract'],
+            datasets: [{ data: @Json.Serialize(typeCounts), backgroundColor: ['#2563eb', '#06b6d4', '#f59e0b'], borderWidth: 0 }] },
+    options: { maintainAspectRatio: false, cutout: '62%', plugins: { legend: { position: 'bottom' } } }
+  });
+
+  new Chart(document.getElementById('deptChart'), {
+    type: 'bar',
+    data: { labels: @Json.Serialize(Model.Departments.Select(d => d.Department)),
+            datasets: [{ label: 'Net pay (Rs.)', data: @Json.Serialize(Model.Departments.Select(d => d.Net)), backgroundColor: '#2563eb', borderRadius: 8 }] },
+    options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+  });
+
+  var trendEl = document.getElementById('trendChart');
+  if (trendEl) {
+    new Chart(trendEl, {
+      type: 'line',
+      data: { labels: @Json.Serialize(Model.Trend.Select(t => t.Label)),
+              datasets: [{ label: 'Net pay (Rs.)', data: @Json.Serialize(Model.Trend.Select(t => t.Net)), borderColor: '#16a34a', backgroundColor: 'rgba(22,163,74,.15)', fill: true, tension: .3, pointRadius: 4 }] },
+      options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+    });
+  }
+</script>
+}

@@ -1,0 +1,32 @@
+@model UserForm
+@{
+  ViewData["Title"] = "Add user";
+  var emps = (List<Employee>)ViewBag.Employees;
+}
+<div class="mb-3"><h3 class="page-title">Add user</h3></div>
+<form asp-action="Create" method="post" class="card" style="max-width:640px"><div class="card-body p-4">
+  <div asp-validation-summary="All" class="alert alert-danger py-2"></div>
+  <div class="mb-3"><label class="form-label">Username</label><input asp-for="Username" class="form-control" required /></div>
+  <div class="mb-3"><label class="form-label">Password (min 6 characters)</label><input asp-for="Password" type="password" class="form-control" required /></div>
+  <div class="mb-3"><label class="form-label">Role</label>
+    <select asp-for="Role" id="roleSel" class="form-select">
+      <option value="Admin">Admin</option><option value="HR">HR</option><option value="Employee">Employee</option>
+    </select></div>
+  <div class="mb-3" id="empBox"><label class="form-label">Employee this login belongs to</label>
+    <select asp-for="EmployeeId" class="form-select">
+      <option value="">- select -</option>
+      @foreach (var e in emps)
+      {
+        <option value="@e.Id">@e.Id - @e.Name</option>
+      }
+    </select></div>
+  <button class="btn btn-primary px-4">Create user</button>
+  <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+</div></form>
+@section Scripts {
+<script>
+  var rs = document.getElementById('roleSel'), eb = document.getElementById('empBox');
+  function t() { eb.style.display = rs.value === 'Employee' ? '' : 'none'; }
+  rs.addEventListener('change', t); t();
+</script>
+}

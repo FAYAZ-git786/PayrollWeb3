@@ -1,0 +1,35 @@
+@model PayrollRun
+@{ ViewData["Title"] = "Payroll " + Model.Period; }
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div><h3 class="page-title">Payroll &ndash; @Model.Period</h3>
+    <div class="text-muted">Run by @Model.CreatedBy on @Model.CreatedAt.AddHours(5).ToString("dd MMM yyyy HH:mm")</div></div>
+  <div class="d-flex gap-2 d-print-none">
+    <a class="btn btn-outline-success" asp-action="Export" asp-route-id="@Model.Id"><i class="bi bi-file-earmark-spreadsheet me-1"></i>Excel (CSV)</a>
+    <button class="btn btn-outline-primary" onclick="window.print()"><i class="bi bi-file-earmark-pdf me-1"></i>Print / PDF</button>
+    <a class="btn btn-outline-secondary" asp-action="Index">Back</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg-3"><div class="card"><div class="card-body"><div class="text-muted small">Employees</div><div class="fs-4 fw-bold">@Model.EmployeeCount</div></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card"><div class="card-body"><div class="text-muted small">Total gross</div><div class="fs-4 fw-bold">Rs. @Model.TotalGross.ToString("N0")</div></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card"><div class="card-body"><div class="text-muted small">Tax + other deductions</div><div class="fs-4 fw-bold">Rs. @((Model.TotalTax + Model.TotalAbsence + Model.TotalLoan).ToString("N0"))</div></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card"><div class="card-body"><div class="text-muted small">Net paid</div><div class="fs-4 fw-bold text-success">Rs. @Model.TotalNet.ToString("N0")</div></div></div></div>
+</div>
+
+<div class="card"><div class="card-body p-0">
+  <div class="table-responsive"><table class="table align-middle mb-0">
+    <thead><tr><th>ID</th><th>Name</th><th>Department</th><th>Type</th><th class="text-center">Absent</th><th class="text-end">Gross</th><th class="text-end">Absence</th><th class="text-end">Tax</th><th class="text-end">Loan</th><th class="text-end">Net</th></tr></thead>
+    <tbody>
+    @foreach (var r in Model.Records.OrderBy(r => r.EmployeeId))
+    {
+      <tr><td>@r.EmployeeId</td><td>@r.EmployeeName</td><td>@r.Department</td><td>@r.Type</td><td class="text-center">@r.AbsentDays</td>
+        <td class="text-end">@r.Gross.ToString("N2")</td><td class="text-end">@r.AbsenceDeduction.ToString("N2")</td>
+        <td class="text-end">@r.Tax.ToString("N2")</td><td class="text-end">@r.LoanDeduction.ToString("N2")</td>
+        <td class="text-end fw-semibold">@r.Net.ToString("N2")</td></tr>
+    }
+    </tbody>
+    <tfoot><tr class="fw-bold"><td colspan="5">TOTAL</td><td class="text-end">@Model.TotalGross.ToString("N2")</td><td class="text-end">@Model.TotalAbsence.ToString("N2")</td>
+      <td class="text-end">@Model.TotalTax.ToString("N2")</td><td class="text-end">@Model.TotalLoan.ToString("N2")</td><td class="text-end">@Model.TotalNet.ToString("N2")</td></tr></tfoot>
+  </table></div>
+</div></div>

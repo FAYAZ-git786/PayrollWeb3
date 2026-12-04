@@ -1,0 +1,55 @@
+@model PayrollRun
+@{
+  ViewData["Title"] = "Run payroll";
+  int? existing = ViewBag.ExistingId as int?;
+}
+<div class="mb-3"><h3 class="page-title">Run monthly payroll</h3><div class="text-muted">Choose the month, review the preview, then confirm</div></div>
+
+<div class="card mb-3"><div class="card-body">
+  <form method="get" class="row g-2 align-items-end">
+    <div class="col-md-4"><label class="form-label">Month</label>
+      <select name="month" class="form-select" onchange="this.form.submit()">
+        @for (int m = 1; m <= 12; m++)
+        {
+          <option value="@m" selected="@(m == Model.Month)">@CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(m)</option>
+        }
+      </select></div>
+    <div class="col-md-3"><label class="form-label">Year</label>
+      <input name="year" type="number" min="2000" max="2100" value="@Model.Year" class="form-control" onchange="this.form.submit()" /></div>
+    <div class="col-md-2"><button class="btn btn-outline-primary w-100">Preview</button></div>
+  </form>
+</div></div>
+
+@if (existing != null)
+{
+  <div class="alert alert-warning"><i class="bi bi-exclamation-triangle me-2"></i>Payroll for <b>@Model.Period</b> has already been run.
+    <a asp-action="Details" asp-route-id="@existing">View it</a>.</div>
+}
+
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg-3"><div class="card"><div class="card-body"><div class="text-muted small">Employees</div><div class="fs-4 fw-bold">@Model.EmployeeCount</div></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card"><div class="card-body"><div class="text-muted small">Total gross</div><div class="fs-4 fw-bold">Rs. @Model.TotalGross.ToString("N0")</div></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card"><div class="card-body"><div class="text-muted small">Deductions</div><div class="fs-4 fw-bold">Rs. @((Model.TotalTax + Model.TotalAbsence + Model.TotalLoan).ToString("N0"))</div></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card"><div class="card-body"><div class="text-muted small">Net to pay</div><div class="fs-4 fw-bold text-success">Rs. @Model.TotalNet.ToString("N0")</div></div></div></div>
+</div>
+
+<div class="card mb-3"><div class="card-body p-0">
+  <div class="table-responsive"><table class="table align-middle mb-0">
+    <thead><tr><th>ID</th><th>Name</th><th>Type</th><th class="text-center">Absent days</th><th class="text-end">Gross</th><th class="text-end">Absence</th><th class="text-end">Tax</th><th class="text-end">Loan</th><th class="text-end">Net</th></tr></thead>
+    <tbody>
+    @foreach (var r in Model.Records)
+    {
+      <tr><td>@r.EmployeeId</td><td>@r.EmployeeName</td><td>@r.Type</td><td class="text-center">@r.AbsentDays</td>
+        <td class="text-end">@r.Gross.ToString("N2")</td><td class="text-end">@r.AbsenceDeduction.ToString("N2")</td>
+        <td class="text-end">@r.Tax.ToString("N2")</td><td class="text-end">@r.LoanDeduction.ToString("N2")</td>
+        <td class="text-end fw-semibold">@r.Net.ToString("N2")</td></tr>
+    }
+    </tbody></table></div>
+</div></div>
+
+<form asp-action="Run" method="post" onsubmit="return confirm('Run payroll for @Model.Period? A saved run cannot be edited.');">
+  <input type="hidden" name="year" value="@Model.Year" />
+  <input type="hidden" name="month" value="@Model.Month" />
+  <button class="btn btn-success px-4" disabled="@(existing != null || Model.EmployeeCount == 0)"><i class="bi bi-check2-circle me-1"></i>Run payroll for @Model.Period</button>
+</form>
+<div class="small text-muted mt-2">Absent days come from the Attendance page. Full-time staff lose one day of pay (gross / 30) per absent day.</div>

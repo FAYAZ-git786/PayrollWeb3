@@ -1,0 +1,120 @@
+@model List<Employee>
+@{ ViewData["Title"] = "Employees"; }
+@functions { static string Badge(Employee e) => e switch { FullTimeEmployee => "bg-primary", PartTimeEmployee => "bg-info text-dark", _ => "bg-warning text-dark" };
+             static string Key(Employee e) => e switch { FullTimeEmployee => "FullTime", PartTimeEmployee => "PartTime", _ => "Contract" }; }
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div><h3 class="page-title">Employees</h3><div class="text-muted"><span id="count">@Model.Count</span> of @Model.Count shown</div></div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-success" asp-action="Export"><i class="bi bi-file-earmark-spreadsheet me-1"></i>Export Excel (CSV)</a>
+    <a class="btn btn-primary" asp-action="Create"><i class="bi bi-person-plus me-1"></i>Add Employee</a>
+  </div>
+</div>
+
+<div class="card mb-3"><div class="card-body">
+  <div class="row g-2 align-items-center">
+    <div class="col-md-5"><div class="input-group"><span class="input-group-text"><i class="bi bi-search"></i></span>
+      <input id="liveSearch" class="form-control" placeholder="Type to search by ID, name or department..." autocomplete="off" /></div></div>
+    <div class="col-md-7 d-flex flex-wrap gap-2">
+      <button type="button" class="btn btn-sm btn-primary chip active" data-chip="">All</button>
+      <button type="button" class="btn btn-sm btn-outline-primary chip" data-chip="FullTime">Full-Time</button>
+      <button type="button" class="btn btn-sm btn-outline-primary chip" data-chip="PartTime">Part-Time</button>
+      <button type="button" class="btn btn-sm btn-outline-primary chip" data-chip="Contract">Contract</button>
+    </div>
+  </div>
+</div></div>
+
+<div class="card"><div class="card-body p-0">
+  <div class="table-responsive"><table class="table table-hover align-middle mb-0" id="empTable">
+    <thead><tr>
+      <th data-sort="num">ID <i class="bi bi-arrow-down-up small"></i></th>
+      <th data-sort="text">Name <i class="bi bi-arrow-down-up small"></i></th>
+      <th data-sort="text">Department <i class="bi bi-arrow-down-up small"></i></th>
+      <th data-sort="text">Type</th>
+      <th class="text-end" data-sort="num">Gross</th>
+      <th class="text-end" data-sort="num">Tax</th>
+      <th class="text-end" data-sort="num">Loan</th>
+      <th class="text-end" data-sort="num">Net Salary <i class="bi bi-arrow-down-up small"></i></th>
+      <th class="text-end">Actions</th></tr></thead>
+    <tbody>
+    @foreach (var e in Model)
+    {
+      var g = e.CalculateGrossSalary(); var tx = e.CalculateTax(g); var loan = e.CalculateLoanDeduction(g - tx); var net = e.CalculateNetSalary();
+      <tr data-type="@Key(e)" data-text="@($"{e.Id} {e.Name} {e.Department}".ToLowerInvariant())">
+        <td>@e.Id</td><td class="fw-semibold">@e.Name</td><td>@e.Department</td>
+        <td><span class="badge @Badge(e)">@e.Type</span></td>
+        <td class="text-end" data-val="@g.ToString("0.00", CultureInfo.InvariantCulture)">@g.ToString("N2")</td>
+        <td class="text-end" data-val="@tx.ToString("0.00", CultureInfo.InvariantCulture)">@tx.ToString("N2")</td>
+        <td class="text-end" data-val="@loan.ToString("0.00", CultureInfo.InvariantCulture)">@loan.ToString("N2")</td>
+        <td class="text-end fw-semibold" data-val="@net.ToString("0.00", CultureInfo.InvariantCulture)">@net.ToString("N2")</td>
+        <td class="text-end text-nowrap">
+          <a class="btn btn-sm btn-outline-success" asp-controller="Payslip" asp-action="Show" asp-route-id="@e.Id" title="Payslip"><i class="bi bi-file-earmark-text"></i></a>
+          <a class="btn btn-sm btn-outline-primary" asp-action="Edit" asp-route-id="@e.Id" title="Edit"><i class="bi bi-pencil"></i></a>
+          <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#delModal" data-id="@e.Id" data-name="@e.Name" title="Remove"><i class="bi bi-trash"></i></button>
+        </td>
+      </tr>
+    }
+    </tbody></table></div>
+  <div id="noRows" class="p-5 text-center text-muted @(Model.Any() ? "d-none" : "")"><i class="bi bi-inbox fs-1"></i><div class="mt-2">No employees found.</div></div>
+</div></div>
+
+<div class="modal fade" id="delModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+    <form asp-action="Delete" method="post">
+      <div class="modal-header"><h5 class="modal-title">Remove employee</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">Are you sure you want to remove <b id="delName"></b>? This cannot be undone.<input type="hidden" name="id" id="delId" /></div>
+      <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-danger">Remove</button></div>
+    </form>
+  </div></div>
+</div>
+
+@section Scripts {
+<script>
+  (function () {
+    var tbody = document.querySelector('#empTable tbody');
+    var rows = [].slice.call(tbody.querySelectorAll('tr'));
+    var q = document.getElementById('liveSearch'), chips = document.querySelectorAll('[data-chip]');
+    var count = document.getElementById('count'), none = document.getElementById('noRows'), type = '';
+
+    function apply() {
+      var s = q.value.trim().toLowerCase(), n = 0;
+      rows.forEach(function (r) {
+        var ok = (!type || r.dataset.type === type) && (!s || r.dataset.text.indexOf(s) > -1);
+        r.style.display = ok ? '' : 'none';
+        if (ok) n++;
+      });
+      count.textContent = n;
+      none.classList.toggle('d-none', n > 0);
+    }
+    q.addEventListener('input', apply);
+    chips.forEach(function (c) {
+      c.addEventListener('click', function () {
+        chips.forEach(function (x) { x.classList.remove('active', 'btn-primary'); x.classList.add('btn-outline-primary'); });
+        c.classList.add('active', 'btn-primary'); c.classList.remove('btn-outline-primary');
+        type = c.dataset.chip; apply();
+      });
+    });
+
+    document.querySelectorAll('#empTable th[data-sort]').forEach(function (th) {
+      th.addEventListener('click', function () {
+        var i = th.cellIndex, num = th.dataset.sort === 'num';
+        var dir = th.dataset.dir === '1' ? -1 : 1;
+        th.dataset.dir = String(dir);
+        rows.sort(function (a, b) {
+          var x = a.cells[i].dataset.val || a.cells[i].textContent.trim();
+          var y = b.cells[i].dataset.val || b.cells[i].textContent.trim();
+          if (num) return (parseFloat(x) - parseFloat(y)) * dir;
+          return x.localeCompare(y) * dir;
+        });
+        rows.forEach(function (r) { tbody.appendChild(r); });
+      });
+    });
+
+    document.getElementById('delModal').addEventListener('show.bs.modal', function (ev) {
+      var b = ev.relatedTarget;
+      document.getElementById('delId').value = b.getAttribute('data-id');
+      document.getElementById('delName').textContent = b.getAttribute('data-name');
+    });
+  })();
+</script>
+}

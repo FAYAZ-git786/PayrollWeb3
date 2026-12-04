@@ -1,0 +1,37 @@
+@model List<AttendanceRecord>
+@{
+  ViewData["Title"] = "Attendance summary";
+  int year = ViewBag.Year; int month = ViewBag.Month;
+  var employees = (List<Employee>)ViewBag.Employees;
+}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div><h3 class="page-title">Attendance summary</h3><div class="text-muted">@CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(month) @year</div></div>
+  <a class="btn btn-outline-secondary" asp-action="Index">Back to daily attendance</a>
+</div>
+<div class="card mb-3"><div class="card-body">
+  <form method="get" class="row g-2 align-items-end">
+    <div class="col-md-4"><label class="form-label">Month</label>
+      <select name="month" class="form-select" onchange="this.form.submit()">
+        @for (int m = 1; m <= 12; m++)
+        {
+          <option value="@m" selected="@(m == month)">@CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(m)</option>
+        }
+      </select></div>
+    <div class="col-md-3"><label class="form-label">Year</label>
+      <input name="year" type="number" min="2000" max="2100" value="@year" class="form-control" onchange="this.form.submit()" /></div>
+  </form>
+</div></div>
+<div class="card"><div class="card-body p-0">
+  <div class="table-responsive"><table class="table align-middle mb-0">
+    <thead><tr><th>ID</th><th>Name</th><th class="text-center">Present</th><th class="text-center">Absent</th><th class="text-center">Leave</th></tr></thead>
+    <tbody>
+    @foreach (var e in employees)
+    {
+      var mine = Model.Where(r => r.EmployeeId == e.Id).ToList();
+      <tr><td>@e.Id</td><td class="fw-semibold">@e.Name</td>
+        <td class="text-center"><span class="badge bg-success">@mine.Count(r => r.Status == AttendanceStatus.Present)</span></td>
+        <td class="text-center"><span class="badge bg-danger">@mine.Count(r => r.Status == AttendanceStatus.Absent)</span></td>
+        <td class="text-center"><span class="badge bg-warning text-dark">@mine.Count(r => r.Status == AttendanceStatus.Leave)</span></td></tr>
+    }
+    </tbody></table></div>
+</div></div>
